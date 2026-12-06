@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# sigmaos-microphone — microphone/input-device management for SigmaOS.
+# ALSA/PipeWire input control: list capture devices, select default source,
+# mute/unmute, set volume. Complements sigmaos-sound (output side).
+# Inspired by GNOME Settings sound input panel and pavucontrol recording tab.
+#
+# Commands:
+#   sigmaos-microphone list           List input sources
+#   sigmaos-microphone current        Show default source + volume/mute
+#   sigmaos-microphone set SOURCE     Set default source (id or name)
+#   sigmaos-microphone volume [N]     Get/set source volume (0-150)
+#   sigmaos-microphone mute [toggle]  Mute/unmute default source
+#   -h, --help                        Show this help
+#
+# Exit code: 0 ok, 1 usage error, 2 no audio backend.
+
+set -u
+PROG="sigmaos-microphone"
+WPCTL="${SIGMAOS_MIC_WPCTL:-wpctl}"
+SUDO="${SIGMAOS_SUDO:-sudo}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  list               List input sources (capture devices)
+  current            Show default source, volume, mute state
+  set SOURCE         Set default source by id or name substring
+  volume [get|set N] Get/set source volume percent (0-150)
+  mute [toggle|get]  Toggle or query source mute
+  -h, --help         Show this help
+
+Env overrides: SIGMAOS_MIC_WPCTL
+EOF
+}
+
+have_wpctl() { command -v "$WPCTL" >/dev/null 2>&1; }
+
+# Reuse the same wpctl status parsing as sigmaos-sound, sources section.
+sources() {
+    "$WPCTL" status 2>/dev/null | awk '
+        /Sources:/  {sec="sources"; next}
+        /^[ │]*[├└]─ / { sec=""; next }
+        sec=="sources" && $0 ~ /^[ │]*\*?[ │]*[0-9]+\. / {
+            line=$0; vol=""; muted=""
+            if (match(line,/vol: [0-9.]+/)) { v=substr(line,RSTART+5,RLENGTH-5)+0; vol=int(v*100+0.5) }
+            if (line ~ /MUTED/) muted=" MUTED"
+            if (match(line,/[0-9]+\. /)) {
+                id=substr(line,RSTART,RLENGTH-2)
+                prefix=substr(line,1,RSTART-1)
+                def=(prefix ~ /\*/) ? "*" : " "
+                name=substr(line,RSTART+RLENGTH)
+                sub(/ \[.*/,"",name); gsub(/^ +| +$/,"",name)
+                printf "%s|%s|%s|%s|%s\n", id, name, vol, muted, def
+            }
+        }'
+}
+
+resolve_source() { # $1=id-or-name -> id
+    local target="$1" id
+    if [[ "$target" =~ ^[0-9]+$ ]]; then echo "$target"; return; fi
+    id=$(sources | awk -F'|' -v n="$target" 'index(tolower($2),tolower(n)){print $1; exit}')
+    echo "$id"
+}
+
+cmd_list() {
+    have_wpctl || { echo "$PROG: wpctl not found" >&2; return 2; }
+    printf ' %s %-6s %-50s %s\n' "DEF" "ID" "NAME" "VOL"
+    local found=0 id name vol muted def
+    while IFS='|' read -r id name vol muted def; do
+        [[ -z "$id" ]] && continue; found=1
+        printf ' %s %-6s %-50s %s%s%s\n' "$def" "$id" "$name" \
+            "${vol:+${vol}%}" "$muted" ""
+    done < <(sources)
+    [[ $found -eq 0 ]] && echo "  (no input sources)"
+}
+
+cmd_current() {
+    have_wpctl || { echo "$PROG: wpctl not found" >&2; return 2; }
+    local line
+    line=$(sources | awk -F'|' '$5=="*"{print; exit}')
+    [[ -z "$line" ]] && { echo "No default source set."; return 1; }
+    IFS='|' read -r id name vol muted def <<< "$line"
+    printf 'Default source: %s (id %s)\n' "$name" "$id"
+    printf 'Volume: %s%%  Mute: %s\n' "${vol:-?}" "${muted:+muted}${muted:-unmuted}"
+}
+
+cmd_set() {
+    local target="${1:-}"
+    [[ -z "$target" ]] && { echo "Usage: $PROG set SOURCE" >&2; return 1; }
+    have_wpctl || { echo "$PROG: wpctl not found" >&2; return 2; }
+    local id; id=$(resolve_source "$target")
+    [[ -z "$id" ]] && { echo "$PROG: no source matching '$target'" >&2; return 1; }
+    "$WPCTL" set-default "$id" && echo "Default source -> $id"
+}
+
+cmd_volume() {
+    have_wpctl || { echo "$PROG: wpctl not found" >&2; return 2; }
+    case "${1:-get}" in
+        get|"")
+            "$WPCTL" get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -o '[0-9.]*' | head -1 \
+                | awk '{printf "%d%%\n", $1*100}' ;;
+        set)
+            local pct="${2:-}"
+            [[ "$pct" =~ ^[0-9]+$ ]] || { echo "Usage: $PROG volume set <0-150>" >&2; return 1; }
+            (( pct > 150 )) && pct=150
+            "$WPCTL" set-volume @DEFAULT_AUDIO_SOURCE@ "$(awk -v p="$pct" 'BEGIN{printf "%.2f", p/100}')" \
+                && echo "Source volume -> ${pct}%" ;;
+        *) echo "Usage: $PROG volume [get|set N]" >&2; return 1 ;;
+    esac
+}
+
+cmd_mute() {
+    have_wpctl || { echo "$PROG: wpctl not found" >&2; return 2; }
+    case "${1:-toggle}" in
+        toggle) "$WPCTL" set-mute @DEFAULT_AUDIO_SOURCE@ toggle && echo "Mute toggled." ;;
+        get)    "$WPCTL" get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -qi muted \
+                && echo muted || echo unmuted ;;
+        *) echo "Usage: $PROG mute [toggle|get]" >&2; return 1 ;;
+    esac
+}
+
+case "${1:-list}" in
+    list|"")   cmd_list ;;
+    current)    cmd_current ;;
+    set)        shift; cmd_set "$@" ;;
+    volume)     shift; cmd_volume "$@" ;;
+    mute)       shift; cmd_mute "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac

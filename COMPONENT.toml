@@ -1,0 +1,26 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
+[component]
+name = "sigmaos-microphone"
+kind = "system_tool"
+version = "0.1.0"
+format = "bash"
+id = "sigmaos-microphone"
+license = "GPL-3.0-or-later"
+description = "Microphone/input-device management — wpctl source list/select/volume/mute (GNOME Settings input panel-style)."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["audio_input"]
+depends_on = []
+
+[maturity]
+status = "Stable"
+test_evidence = "bash -n clean; current verified on live PipeWire session"
+next_milestone = ""
