@@ -1,6 +1,6 @@
 ---
 name: sigmaos-microphone-maintenance
-description: Maintain SigmaOS-microphone (sigmaos): Microphone/input-device management — wpctl source list/select/volume/mute (GNOME Settings input panel-style).
+description: "Maintain SigmaOS-microphone (sigmaos): Microphone/input-device management — wpctl source list/select/volume/mute (GNOME Settings input panel-style)."
 ---
 
 # SigmaOS-microphone Maintenance & Parity Skill
