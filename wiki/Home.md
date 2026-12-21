@@ -4,7 +4,7 @@ Microphone/input-device management — wpctl source list/select/volume/mute (GNO
 
 ## Overview
 
-`SigmaOS-microphone` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-microphone` — Microphone/input-device management — wpctl source list/select/volume/mute (GNOME Settings input panel-style). It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, tested code, and SigmaOS identity only.
 
