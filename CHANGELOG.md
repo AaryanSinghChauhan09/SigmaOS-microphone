@@ -1,6 +1,7 @@
 # Changelog
 
-## [0.1.0] - 2026-12-06
+## Unreleased
 
 ### Added
-- Initial SigmaOS microphone component
+
+- initial microphone component (2026-12-06, `f0de0bc`)
