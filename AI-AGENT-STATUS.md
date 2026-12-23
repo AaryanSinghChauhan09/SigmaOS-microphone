@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-microphone
 - **Description:** Microphone/input-device management — wpctl source list/select/volume/mute (GNOME Settings input panel-style).
-- **Implementation:** Rust — 1 source file(s), ~50 LOC + 2 shell script(s), ~112 LOC + shell tool(s): `sigmaos-microphone`
-- **Language:** rust · **Maturity:** Stable
+- **Implementation:** 2 shell script(s), ~112 LOC + shell tool(s): `sigmaos-microphone`
+- **Language:** shell · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** docs: sync STATUS/CHANGELOG from repo state (2026-12-23)
+- **Last commit:** chore(manifest): backfill language field (2026-12-23)
 - **Working tree:** clean
 
 ## Connection status
